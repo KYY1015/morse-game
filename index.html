@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>數字摩斯密碼小遊戲</title>
+<style>
+  :root { --gap: 16px; --radius: 14px; --shadow: 0 10px 30px rgba(0,0,0,.08); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", Roboto, "Helvetica Neue", Arial, "PingFang TC", "Heiti TC", "Microsoft JhengHei", sans-serif;
+    background: #f6f7fb;
+    color: #222;
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .app {
+    width: min(920px, 100%);
+    background: #fff;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: clamp(16px, 3vw, 28px);
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--gap);
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-size: clamp(20px, 3.6vw, 28px);
+    margin: 0;
+    letter-spacing: .02em;
+  }
+  .controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  button, .btn {
+    appearance: none;
+    border: 0;
+    border-radius: 12px;
+    padding: 10px 14px;
+    background: #222;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .06s ease, opacity .15s ease, background .2s ease;
+    box-shadow: 0 6px 18px rgba(0,0,0,.12);
+  }
+  button:active { transform: translateY(1px) scale(.99); }
+  button.secondary { background: #e9ecf4; color: #222; box-shadow: none; }
+  button.ghost { background: transparent; color: #222; box-shadow: none; border: 1px solid #e1e4ee; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(90px, 1fr));
+    gap: var(--gap);
+    margin-top: 18px;
+  }
+  .card {
+    background: #f7f9ff;
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+    border: 1px solid #eef2ff;
+  }
+  .card .label { font-size: 12px; color: #6b7280; }
+  .card .value { font-size: clamp(20px, 5vw, 32px); font-weight: 800; margin-top: 6px; }
+  .morse {
+    display: grid;
+    place-items: center;
+    padding: clamp(20px, 6vw, 40px);
+    margin: 20px 0;
+    border-radius: 16px;
+    border: 1px dashed #d9def0;
+    background: #fbfcff;
+    min-height: 130px;
+  }
+  .morse .symbol {
+    font-size: clamp(32px, 9vw, 72px);
+    letter-spacing: .18em;
+    font-weight: 900;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5,1fr);
+    gap: 10px;
+  }
+  .key {
+    user-select: none;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1.1/1;
+    font-size: clamp(18px, 4.5vw, 24px);
+    border-radius: 14px;
+    background: #111827;
+    color: #fff;
+    font-weight: 900;
+    cursor: pointer;
+    transition: transform .06s ease, filter .15s ease;
+    box-shadow: 0 8px 20px rgba(0,0,0,.16);
+  }
+  .key:active { transform: translateY(2px); }
+  .key.hint { background: #e5e7eb; color: #111; box-shadow: none; border: 1px solid #e5e7eb; }
+  .feedback {
+    min-height: 28px;
+    text-align: center;
+    font-weight: 800;
+    letter-spacing: .03em;
+  }
+  .ok { color: #0f9d58; }
+  .bad { color: #e63946; }
+  .muted { color: #6b7280; font-weight: 600; }
+  details {
+    margin-top: 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 10px 12px;
+    background: #fafafa;
+  }
+  summary { cursor: pointer; font-weight: 700; }
+  .table {
+    display: grid;
+    grid-template-columns: repeat(2,1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .table div {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid #eef2ff;
+    background: #fff;
+  }
+  .kbd {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    border: 1px solid #e5e7eb;
+    background: #fff;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-weight: 700;
+  }
+  footer { margin-top: 22px; text-align: center; font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="數字摩斯密碼遊戲">
+    <header>
+      <h1>數字摩斯密碼小遊戲</h1>
+      <div class="controls">
+        <button id="startBtn" aria-label="開始或繼續">開始</button>
+        <button id="skipBtn" class="secondary" aria-label="略過這一題">略過</button>
+        <button id="resetBtn" class="ghost" aria-label="重置分數">重置</button>
+      </div>
+    </header>
+
+    <section class="stats" aria-live="polite">
+      <div class="card"><div class="label">分數</div><div class="value" id="score">0</div></div>
+      <div class="card"><div class="label">連續答對</div><div class="value" id="streak">0</div></div>
+      <div class="card"><div class="label">生命</div><div class="value" id="lives">3</div></div>
+    </section>
+
+    <section class="morse">
+      <div id="morseSymbol" class="symbol" aria-live="assertive" aria-atomic="true">．－</div>
+      <div class="feedback muted" id="feedback">按鍵 <span class="kbd">0–9</span> 或點下面按鈕</div>
+    </section>
+
+    <section class="grid" aria-label="數字按鍵">
+      <!-- Keys inserted by JS -->
+    </section>
+
+    <details>
+      <summary>顯示 / 隱藏 對照表</summary>
+      <div class="table" id="cheatsheet"></div>
+      <p class="muted">提示：你也可以直接按鍵盤上的 <span class="kbd">0–9</span> 作答。</p>
+    </details>
+
+    <footer>摩斯碼規則：<span class="kbd">．</span> 表「點」，<span class="kbd">－</span> 表「劃」。零到九的標準編碼已內建。</footer>
+  </div>
+
+<script>
+  const MORSE_DIGITS = {
+    "0": "-----",
+    "1": ".----",
+    "2": "..---",
+    "3": "...--",
+    "4": "....-",
+    "5": ".....",
+    "6": "-....",
+    "7": "--...",
+    "8": "---..",
+    "9": "----."
+  };
+
+  // 美觀顯示（點/劃）
+  const pretty = s => s.replaceAll('.', '．').replaceAll('-', '－');
+
+  let state = {
+    running: false,
+    score: 0,
+    streak: 0,
+    lives: 3,
+    currentDigit: null,
+  };
+
+  const $ = sel => document.querySelector(sel);
+  const $$ = sel => Array.from(document.querySelectorAll(sel));
+  const elScore = $('#score');
+  const elStreak = $('#streak');
+  const elLives = $('#lives');
+  const elMorse = $('#morseSymbol');
+  const elFeedback = $('#feedback');
+  const elGrid = document.querySelector('.grid');
+  const elCheat = $('#cheatsheet');
+
+  // 建立 0–9 按鍵
+  function buildKeys() {
+    elGrid.innerHTML = '';
+    for (let n = 1; n <= 9; n++) addKey(n.toString());
+    addKey('0');
+    // 加入提示用 key（顯示摩斯）
+    Object.entries(MORSE_DIGITS).forEach(([d, m]) => {
+      const row = document.createElement('div');
+      row.innerHTML = `<div><strong>${d}</strong><span>${pretty(m)}</span></div>`;
+      elCheat.appendChild(row.firstChild);
+    });
+  }
+  function addKey(d) {
+    const btn = document.createElement('button');
+    btn.className = 'key';
+    btn.textContent = d;
+    btn.setAttribute('aria-label', `數字 ${d}`);
+    btn.addEventListener('click', () => submit(d));
+    elGrid.appendChild(btn);
+  }
+
+  function randDigit() {
+    const digits = Object.keys(MORSE_DIGITS);
+    const next = digits[Math.floor(Math.random() * digits.length)];
+    state.currentDigit = next;
+    elMorse.textContent = pretty(MORSE_DIGITS[next]);
+  }
+
+  function updateStats() {
+    elScore.textContent = state.score;
+    elStreak.textContent = state.streak;
+    elLives.textContent = state.lives;
+  }
+
+  function flash(className, text) {
+    elFeedback.className = 'feedback ' + className;
+    elFeedback.textContent = text;
+    // 微動態
+    elMorse.animate([{transform:'scale(1)'},{transform:'scale(1.06)'},{transform:'scale(1)'}], {duration: 220});
+  }
+
+  function submit(ans) {
+    if (!state.running) return;
+    if (ans === state.currentDigit) {
+      state.score += 10 + Math.min(state.streak, 10); // 連擊小加成
+      state.streak += 1;
+      flash('ok', '✅ 正確！+分');
+      randDigit();
+    } else {
+      state.lives -= 1;
+      state.streak = 0;
+      flash('bad', `❌ 錯誤，正解是 ${state.currentDigit}`);
+      if (state.lives <= 0) {
+        endGame();
+        return;
+      } else {
+        // 下一題
+        setTimeout(randDigit, 200);
+      }
+    }
+    updateStats();
+  }
+
+  function startGame() {
+    if (state.lives <= 0) resetGame();
+    state.running = true;
+    $('#startBtn').textContent = '暫停';
+    flash('muted', '作答中…');
+    randDigit();
+  }
+  function pauseGame() {
+    state.running = false;
+    $('#startBtn').textContent = '繼續';
+    flash('muted', '已暫停');
+  }
+  function endGame() {
+    state.running = false;
+    $('#startBtn').textContent = '重新開始';
+    flash('bad', `遊戲結束！總分 ${state.score}`);
+  }
+  function resetGame() {
+    state = { running: false, score: 0, streak: 0, lives: 3, currentDigit: null };
+    updateStats();
+    elMorse.textContent = '．－';
+    elFeedback.className = 'feedback muted';
+    elFeedback.textContent = '按「開始」出題';
+    $('#startBtn').textContent = '開始';
+  }
+
+  // 事件
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { state.running ? pauseGame() : startGame(); return; }
+    if (e.key === ' ') { e.preventDefault(); randDigit(); return; }
+    if (/^[0-9]$/.test(e.key)) submit(e.key);
+  });
+  $('#startBtn').addEventListener('click', () => state.running ? pauseGame() : startGame());
+  $('#skipBtn').addEventListener('click', () => { if (state.running) { flash('muted','略過'); randDigit(); } });
+  $('#resetBtn').addEventListener('click', resetGame);
+
+  // 初始化
+  buildKeys();
+  resetGame();
+</script>
+</body>
+</html>
